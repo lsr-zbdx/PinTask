@@ -174,6 +174,7 @@ namespace PinTask {
     sealed class TaskLine : Border { internal Action OpenActions; }
     Border menuRow;
     Border Row(Todo t,int ix){
+      bool fixedLast=t.Id==m.BottomTaskId;
       var type=new InkRow{DefaultMeta=t.Notified==""?accent:muted,DefaultTick=B(Look.Dark?"989DA8":"8B909B")};
       type.Text=((SolidColorBrush)ink).Clone();type.Number=((SolidColorBrush)muted).Clone();
       type.Meta=((SolidColorBrush)type.DefaultMeta).Clone();type.Tick=((SolidColorBrush)type.DefaultTick).Clone();
@@ -198,6 +199,7 @@ namespace PinTask {
       var summary=t.Note.Length>180?t.Note.Substring(0,180)+"…":t.Note;
       Hint(edit,"编辑 "+ListTitle(t));
       if(TimeTip(t)!="")summary=TimeTip(t)+(summary==""?"":"\n"+summary);
+      if(fixedLast)summary="始终置底  ·  右键可取消置底"+(summary==""?"":"\n"+summary);
       edit.ToolTip=summary!=""?summary:null;
       ToolTipService.SetPlacement(edit,PlacementMode.Top);
       var dots=Btn(Glyph("ellipsis",16),null,"更多操作",null,line,4,26);
@@ -241,8 +243,10 @@ namespace PinTask {
         entry("AI 拆分待办","sparkles",delegate{RecognizeSaved(this,t);},true);
         entry("标为完成","circle-check",delegate{SetStatus(t,"完成");},true);
         menu.Items.Add(new Separator());
-        entry("移到最上面","arrow-up-to-line",delegate{MoveTask(t,0);list.ScrollToTop();},ix>0);entry("上移","arrow-up",delegate{MoveTask(t,-1);},ix>0);
-        entry("下移","arrow-down",delegate{MoveTask(t,1);},ix<taskRows.Count-1);
+        entry(fixedLast?"取消置底":"始终置底","arrow-down-to-line",delegate{ToggleBottom(t);},true);
+        entry("移到最上面","arrow-up-to-line",delegate{MoveTask(t,0);list.ScrollToTop();},!fixedLast&&ix>0);
+        entry("上移","arrow-up",delegate{MoveTask(t,-1);},!fixedLast&&ix>0);
+        entry("下移","arrow-down",delegate{MoveTask(t,1);},ix<MovableCount-1);
         menu.Items.Add(new Separator());entry("移到已删除","trash-2",delegate{SetStatus(t,"删除");},true);
         menu.Opened+=delegate{menuRow=row;row.BorderBrush=accent;update();};
         menu.Dismissed+=delegate{

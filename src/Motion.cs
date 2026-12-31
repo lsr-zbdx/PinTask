@@ -44,6 +44,7 @@ namespace PinTask {
     // Numbering is presentation only. Neither dragging nor renumbering edits the original text.
     double gripWidth;
     readonly Dictionary<string,string> shownNumbers=new Dictionary<string,string>();
+    int MovableCount{get{return shownNumbers.Count-(shownNumbers.ContainsKey(m.BottomTaskId)?1:0);}}
     internal static string WrittenNumber(string title,bool legacy=false){return Logic.WrittenNumber(title,legacy);}
     void ReadNumbers(){
       shownNumbers.Clear();
@@ -62,22 +63,28 @@ namespace PinTask {
     bool sliding=false;
     DispatcherTimer edge;
     FrameworkElement MakeGrip(Todo task,int ix,Brush numberColor){
+      bool fixedLast=task.Id==m.BottomTaskId;
       var num=Txt(shownNumbers[task.Id],13.5,numberColor);
       num.FontFamily=Theme.Mono;num.Margin=M(0,1,0);num.TextWrapping=TextWrapping.NoWrap;
       num.TextAlignment=TextAlignment.Center;num.VerticalAlignment=VerticalAlignment.Center;
-      var drag=Glyph("grip-vertical",16,accent);drag.Opacity=0;
+      var drag=Glyph(fixedLast?"arrow-down-to-line":"grip-vertical",16,accent);drag.Opacity=0;
       var glyph=new Grid();glyph.Children.Add(num);glyph.Children.Add(drag);
       var hit=new Border{Background=Brushes.Transparent,Child=glyph,Width=gripWidth,Height=Theme.RowHeight,CornerRadius=new CornerRadius(7),Cursor=Cursors.SizeNS,Focusable=true};
       hit.FocusVisualStyle=KeyboardRing();
-      Hint(hit,"拖动编号调整位置  ·  Alt + ↑ / ↓");
+      Hint(hit,fixedLast?"始终置底  ·  右键可取消置底":"拖动编号调整位置  ·  Alt + ↑ / ↓");
       ToolTipService.SetPlacement(hit,System.Windows.Controls.Primitives.PlacementMode.Top);
       hit.MouseEnter+=delegate{Fade(num,0,120);Fade(drag,1,135);};
       hit.MouseLeave+=delegate{Fade(num,1,125);Fade(drag,0,125);};
+      if(fixedLast){
+        num.TextDecorations=TextDecorations.Underline;
+        hit.Cursor=Cursors.Arrow;
+        return hit;
+      }
       hit.KeyDown+=(s,e)=>{
         var k=e.Key==Key.System?e.SystemKey:e.Key;
         if((Keyboard.Modifiers&ModifierKeys.Alt)==0||k!=Key.Up&&k!=Key.Down)return;
         e.Handled=true;int dest=ix+(k==Key.Up?-1:1);
-        if(dest<0||dest>=taskRows.Count)return;
+        if(dest<0||dest>=MovableCount)return;
         MoveTask(task,dest-ix);var next=(FrameworkElement)taskRows[dest].Tag;next.Focus();next.BringIntoView();
       };
       hit.MouseLeftButtonDown+=(s,e)=>{
@@ -109,11 +116,13 @@ namespace PinTask {
         }edge.Start();
       }
       double home=VisualTreeHelper.GetOffset(dragRow).Y;
-      double dy=Math.Max(-home,Math.Min(lane.ActualHeight-home-dragRow.ActualHeight,delta));
+      int count=MovableCount;
+      double end=count==taskRows.Count?lane.ActualHeight:VisualTreeHelper.GetOffset(taskRows[count]).Y;
+      double dy=Math.Max(-home,Math.Min(end-home-dragRow.ActualHeight,delta));
       var tr=(TranslateTransform)dragRow.RenderTransform;
       tr.BeginAnimation(TranslateTransform.YProperty,null);tr.Y=dy;
       int pos=startIndex;
-      for(int i=0;i<taskRows.Count;i++){
+      for(int i=0;i<count;i++){
         var r=taskRows[i];double mid=VisualTreeHelper.GetOffset(r).Y+r.ActualHeight/2;
         if(i<startIndex&&home+dy<mid)pos=Math.Min(pos,i);
         if(i>startIndex&&home+dy+dragRow.ActualHeight>mid)pos=i;

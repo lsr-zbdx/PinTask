@@ -62,10 +62,65 @@ namespace PinTask {
      Flush();
      AssertMenu(current!=null&&current.IsOpen&&menuRow==row,(pointer?"right click":"ellipsis")+" selects row "+(ix+1));
    }
-   static void CaptureFrame(Window w,string file){
+   static MenuItem CommandNamed(string name){
+     return current.Items.OfType<MenuItem>().Single(item=>AutomationProperties.GetName(item)==name);
+   }
+   static void ClickCommand(string name){
+     var item=CommandNamed(name);
+     AssertMenu(current.IsOpen&&item.IsEnabled,"menu command available: "+name);
+     item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+     current.IsOpen=false;Flush();
+   }
+   void TestBottomMenus(string dir){
+     var tasks=m.Tasks.Where(Logic.Live).ToArray();
+     var pinned=tasks[1];var replacement=tasks[2];
+     MenuAt(1);ClickCommand("始终置底");
+     var saved=new Store(dir).Load();
+     AssertMenu(saved.BottomTaskId==pinned.Id&&saved.Tasks.Where(Logic.Live).Select(t=>t.Id)
+       .SequenceEqual(new[]{tasks[0].Id,replacement.Id,tasks[3].Id,pinned.Id}),
+       "bottom selection and remaining order persist");
+     AssertMenu(shownNumbers[pinned.Id]=="4"&&shownNumbers[replacement.Id]=="2","board renumbers on pin");
+     CaptureFrame(this,"bottom-board.png");
+     MenuAt(3,true);
+     CaptureFrame(current,"bottom-menu.png");
+     AssertMenu(CommandNamed("取消置底").IsEnabled&&!CommandNamed("上移").IsEnabled&&
+       !CommandNamed("下移").IsEnabled&&!CommandNamed("移到最上面").IsEnabled,"pinned row cannot move");
+     current.IsOpen=false;Flush();
+     MenuAt(2);
+     AssertMenu(!CommandNamed("下移").IsEnabled,"ordinary row cannot cross bottom selection");
+     current.IsOpen=false;Flush();
+
+     var win=NBWindow(new Rect(0,0,1366,768));
+     win.ShowActivated=false;win.Show();Flush();
+     var rows=NB.Rows.Children.OfType<Button>().ToArray();
+     AssertMenu(NB.Shown.Last().Id==pinned.Id,"notebook opens with desktop bottom selection");
+     NBMenu(rows[1],NB.Shown[1],false);Flush();ClickCommand("始终置底");
+     saved=new Store(dir).Load();
+     AssertMenu(saved.BottomTaskId==replacement.Id&&saved.Tasks.Where(Logic.Live).Last().Id==replacement.Id,
+       "choosing another note replaces the previous pin on disk");
+     rows=NB.Rows.Children.OfType<Button>().ToArray();
+     AssertMenu(NB.Shown.Last().Id==replacement.Id&&NB.Shown.Select(t=>t.Id)
+       .SequenceEqual(saved.Tasks.Where(Logic.Live).Select(t=>t.Id)),"notebook updates its list immediately");
+     for(int i=0;i<NB.Shown.Count;i++){
+       string number=(i+1).ToString();
+       var labels=ControlsOf<TextBlock>((DependencyObject)rows[i].Content).Select(t=>t.Text).ToList();
+       AssertMenu(labels.Contains(number)&&labels.Contains(ListTitle(NB.Shown[i]))&&shownNumbers[NB.Shown[i].Id]==number,
+         "notebook and desktop agree on row "+number);
+     }
+     NBMenu(rows.Last(),NB.Shown.Last(),false);Flush();ClickCommand("取消置底");
+     AssertMenu(m.BottomTaskId==""&&new Store(dir).Load().BottomTaskId=="","unpin from notebook survives reload");
+     win.Close();NB=null;Flush();
+     MenuAt(3);
+     AssertMenu(CommandNamed("上移").IsEnabled&&CommandNamed("移到最上面").IsEnabled,
+       "ordinary movement available again after unpin");
+     ClickCommand("始终置底");
+     MenuAt(3);ClickCommand("取消置底");
+     AssertMenu(new Store(dir).Load().BottomTaskId==""&&m.Events.Count==4,"desktop unpin keeps activity history intact");
+   }
+   static void CaptureFrame(FrameworkElement w,string file){
      w.UpdateLayout();
      var bmp=new RenderTargetBitmap((int)Math.Ceiling(w.ActualWidth),(int)Math.Ceiling(w.ActualHeight),96,96,PixelFormats.Pbgra32);
-     bmp.Render((FrameworkElement)w.Content);var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+     bmp.Render(w is Window?(FrameworkElement)((Window)w).Content:w);var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
      using(var stream=File.Create(file))enc.Save(stream);
    }
    [STAThread]public static void Main(){
@@ -190,6 +245,7 @@ namespace PinTask {
      var move=current.Items.OfType<MenuItem>().First(item=>AutomationProperties.GetName(item)=="上移");
      move.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));current.IsOpen=false;Flush();
      AssertMenu(m.Tasks[0].Id==original&&m.Events.Count==4,"menu command still operates once on its own row");
+     b.TestBottomMenus(dir);
      b.Close();app.Shutdown();Console.WriteLine("PASS "+passed+" menu checks");
    }
  }

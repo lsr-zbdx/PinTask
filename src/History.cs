@@ -293,7 +293,7 @@ namespace PinTask {
             action=Link("另存",delegate{
               Todo copy=null;
               if(Commit(delegate{copy=Logic.Put(m,null,Logic.Title(item.Text),item.Note,"",Logic.Now(),false,item.OriginalChars);TimeJobs.Clear(copy,"manual");})){
-                recent="";Refresh();list.ScrollToBottom();leaveSearch();anchor=DateTime.Today;tab=0;
+                recent="";Refresh();RevealTask(copy.Id);leaveSearch();anchor=DateTime.Today;tab=0;
                 revealId=copy.Id;reset(0);
               }
             },accent);

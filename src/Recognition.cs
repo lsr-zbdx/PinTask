@@ -16,13 +16,14 @@ namespace PinTask {
     }
 
     // Keep the original ID, activity history, manual position and favourite on the first item.
-    // Each additional item is inserted directly after it in a single atomic commit.
+    // A locked first item stays last, with any new results immediately before it.
     bool SaveRecognition(Todo existing,string source,string note,int index,List<Suggestion> items){
       if(items==null||items.Count==0)return false;
       var first=existing==null?null:m.Tasks.FirstOrDefault(x=>x.Id==existing.Id);
       if(existing!=null&&!Logic.Live(first))return false;
       if(items.Any(x=>String.IsNullOrWhiteSpace(x.Text)))return false;
       index=Math.Max(0,Math.Min(index,m.Tasks.Count(Logic.Live)-(first==null?0:1)));
+      string firstId=null;
       if(!Commit(delegate{
         var now=Logic.Now();
         var kept=new Todo{Note=note,OriginalChars=first==null?0:first.RetainedChars(note)};
@@ -36,11 +37,11 @@ namespace PinTask {
           var row=prior;
           if(prior==null||prior.Text!=title||prior.Note!=kept.Note||prior.Reminder!=reminder)
             row=Logic.Put(m,prior,title,kept.Note,reminder,now,false,kept.OriginalChars);
+          if(i==0)firstId=row.Id;
           TimeJobs.Clear(row,"manual");Logic.Move(m,row.Id,index+i);
         }
       }))return false;
-      recent="";Refresh();list.UpdateLayout();
-      if(index<taskRows.Count)taskRows[index].BringIntoView();
+      recent="";Refresh();RevealTask(firstId);
       return true;
     }
 

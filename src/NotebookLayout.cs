@@ -256,6 +256,7 @@ namespace PinTask {
         if(NBSave(true))RecognizeSaved(NB.Win,task);
       });
       if(task.Deleted=="")add("star",task.Starred?"取消收藏":"收藏",ink,NBStar);
+      if(Logic.Live(task))add("arrow-down-to-line",task.Id==m.BottomTaskId?"取消置底":"始终置底",ink,delegate{ToggleBottom(task);});
       add(Logic.Live(task)?"circle-check":"rotate-ccw",Logic.Live(task)?"标为完成":"恢复待办",ink,delegate{NBChange(false);});
       if(task.Deleted=="")add("trash-2","移到已删除",danger,delegate{NBChange(true);});
       return menu;
@@ -271,6 +272,7 @@ namespace PinTask {
       FrameworkElement mark;
       if(number!=null){
         var digit=NBLine(number,13.5,accent,true);
+        if(t.Id==m.BottomTaskId)digit.TextDecorations=TextDecorations.Underline;
         digit.FontFamily=Theme.Mono;digit.TextAlignment=TextAlignment.Center;
         mark=digit;
       }else if(Logic.Completed(t))mark=Glyph("circle-check",15,green);

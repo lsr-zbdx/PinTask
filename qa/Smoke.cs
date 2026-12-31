@@ -53,7 +53,7 @@ namespace PinTask {
      Logic.Change(m,m.Tasks[0],"完成",stamp);
      var json=new JavaScriptSerializer();
      var prior=(Dictionary<string,object>)json.DeserializeObject(json.Serialize(m));
-     foreach(string key in new[]{"NotifyPopup","NotifyTray","PassClicks","AdaptiveInk","BoardScale","BoardHeight"})prior.Remove(key);
+     foreach(string key in new[]{"NotifyPopup","NotifyTray","PassClicks","AdaptiveInk","BoardScale","BoardHeight","BottomTaskId"})prior.Remove(key);
      foreach(Dictionary<string,object> task in (object[])prior["Tasks"])task.Remove("Starred");
      string path="fake-"+Guid.NewGuid();Directory.CreateDirectory(path);
      string file=Path.Combine(path,"tasks.json");
@@ -120,6 +120,7 @@ namespace PinTask {
      RequireUI(menu.Items.Count==3,"context menu opens with separators and disabled items");
      board.SetPass(true);RequireUI(new Store(path).Load().PassClicks,"pass preference persisted");
      board.Reveal();RequireUI(!new Store(path).Load().PassClicks,"relaunch action returns the list to interactive mode");
+     board.CheckBottomEditor();
      board.testing=false;
      board.tray=new System.Windows.Forms.NotifyIcon();
      m.NotifyTray=false;m.NotifyPopup=true;
@@ -132,6 +133,31 @@ namespace PinTask {
      board.testing=true;
      board.Close();app.Shutdown();
      Console.WriteLine("PASS "+assertions+" integrated checks");
+   }
+   void CheckBottomEditor(){
+     var item=m.Tasks.First(Logic.Live);
+     Modal(Notebook,w=>{
+       var action=NBRowMenu(item).Items.OfType<MenuItem>().FirstOrDefault(x=>AutomationProperties.GetName(x)=="始终置底");
+       RequireUI(action!=null,"open tasks offer a bottom lock");
+       action.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+     });
+     int count=m.Tasks.Count(Logic.Live);
+     Modal(delegate{Edit(item);},w=>{
+       RequireUI(Find<TextBlock>(w).Any(x=>x.Text=="始终置底"),"editor explains locked position");
+       RenderCheck(w,"bottom-editor");
+       Find<TextBox>(w).First(x=>AutomationProperties.GetName(x)=="待办内容").Text="1. 固定收尾";
+       Push(Named(w,"保存"));
+     });
+     RequireUI(m.Tasks.Last(Logic.Live)==item&&ListTitle(item)=="固定收尾","editing a locked title cannot move it");
+     Modal(delegate{Edit(null);},w=>{
+       var pos=Find<TextBox>(w).Single(x=>AutomationProperties.GetName(x).StartsWith("填写插入位置"));
+       RequireUI(pos.Text==count.ToString(),"create previews the slot just before the last task");
+       Find<TextBox>(w).First(x=>AutomationProperties.GetName(x)=="待办内容").Text="999. 核对附件";
+       RequireUI(pos.Text==count.ToString(),"typed position respects the reserved last slot");
+       Push(Named(w,"添加"));
+     });
+     RequireUI(shownNumbers[item.Id]==(count+1).ToString()&&ListTitle(m.Tasks.Where(Logic.Live).ElementAt(count-1))=="核对附件",
+       "new item slots above the bottom lock");
    }
  }
 }

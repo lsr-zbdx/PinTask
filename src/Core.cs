@@ -15,7 +15,7 @@ using Forms=System.Windows.Forms;
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyTitle("轻记待办")]
 [assembly:AssemblyProduct("轻记待办")]
-[assembly:AssemblyVersion("3.4.5.0")]
+[assembly:AssemblyVersion("3.5.0.0")]
 namespace PinTask {
   public class App : Application {
     public const string NameCN="轻记待办";
@@ -121,18 +121,36 @@ namespace PinTask {
       if(string.IsNullOrWhiteSpace(text))throw new ArgumentException("请填写待办内容。");
       var t=old??new Todo{Id=Guid.NewGuid().ToString("N"),Created=now};
       int position=old==null||positionRequested||old.Text!=text.Trim()?Position(text):-1;
-      if(old==null)m.Tasks.Add(t);
+      if(old==null){m.Tasks.Add(t);KeepBottom(m);}
       if(t.Reminder!=reminder)t.Notified="";
       t.OriginalChars=originalChars??t.RetainedChars(note);
       t.Text=text.Trim();t.Note=note;t.Reminder=reminder;
       if(position>0&&Live(t))Move(m,t.Id,Math.Min(position,m.Tasks.Count(Live))-1);
       Record(m,t,old==null?"新建":"修改",now);return t;
     }
-    public static void Move(Model model, string id, int target){
+    public static void SetBottom(Model model,Todo task){
+      if(task!=null&&!Live(task))throw new ArgumentException("只能置底未完成的待办。");
+      model.BottomTaskId=task==null?"":task.Id;
+      KeepBottom(model);
+    }
+    // Completion temporarily releases the last slot. Restoring an item can
+    // reopen a slot past the lock, so normalize all open rows on restore too.
+    static void KeepBottom(Model model){
+      if(model.BottomTaskId=="")return;
       var active=model.Tasks.Where(Live).ToList();
-      var item=active.Single(t=>t.Id==id);
-      int index=active.IndexOf(item);
-      if(index==target||target<0||target>=active.Count)return;
+      int index=active.FindIndex(t=>t.Id==model.BottomTaskId);
+      if(index>=0)MoveLive(model,active,index,active.Count-1);
+    }
+    public static void Move(Model model, string id, int target){
+      if(id==model.BottomTaskId)return;
+      var active=model.Tasks.Where(Live).ToList();
+      if(target<0||target>=active.Count)return;
+      if(active[active.Count-1].Id==model.BottomTaskId)target=Math.Min(target,active.Count-2);
+      MoveLive(model,active,active.FindIndex(t=>t.Id==id),target);
+    }
+    static void MoveLive(Model model,List<Todo> active,int index,int target){
+      if(index<0||index==target)return;
+      var item=active[index];
       active.RemoveAt(index);active.Insert(target,item);
       int k=0;
       for(int i=0;i<model.Tasks.Count;i++)if(Live(model.Tasks[i])) model.Tasks[i]=active[k++];
@@ -141,7 +159,7 @@ namespace PinTask {
       switch(action) {
         case "完成":t.Done=now;break;
         case "删除":t.Deleted=now;break;
-        case "恢复":t.Deleted=t.Archived=t.Done="";break;
+        case "恢复":t.Deleted=t.Archived=t.Done="";KeepBottom(m);break;
         default:throw new ArgumentException("未知的状态变更");
       }
       TimeJobs.Clear(t);
@@ -261,10 +279,24 @@ namespace PinTask {
       var t=m.Tasks.FirstOrDefault(i=>i.Id==recent&&!Logic.Live(i));
       if(t!=null)SetStatus(t,"恢复");recent="";
     }
+    void ToggleBottom(Todo task){
+      if(NB!=null&&!NBSave(true))return;
+      var live=m.Tasks.FirstOrDefault(t=>t.Id==task.Id&&Logic.Live(t));
+      if(live==null)return;
+      bool release=m.BottomTaskId==live.Id;
+      if(!Commit(delegate{Logic.SetBottom(m,release?null:live);}))return;
+      Refresh();RevealTask(live.Id);
+      if(NB!=null)NBUpdateIndex(true);
+    }
+    void RevealTask(string id){
+      string number;int position;
+      if(!shownNumbers.TryGetValue(id,out number)||!int.TryParse(number,out position))return;
+      list.UpdateLayout();taskRows[position-1].BringIntoView();
+    }
     void MoveTask(Todo t,int dir){
       var active=m.Tasks.Where(Logic.Live).ToList();
       int from=active.IndexOf(t),to=dir==0?0:from+dir;
-      if(from==to||from<0||to<0||to>=active.Count)return;
+      if(from==to||from<0||t.Id==m.BottomTaskId||to<0||to>=MovableCount)return;
 
       Commit(delegate{Logic.Move(m,t.Id,to);});
       Refresh();

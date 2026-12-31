@@ -1,4 +1,6 @@
-# 轻记待办 3.4.5 构建与验证
+# 轻记待办 3.5.0 构建与验证
+
+`Model.BottomTaskId` 保存唯一置底项的 ID，旧版读取时默认为空。排序只移动未完成事项所在的槽位。置底操作不改提交时间、提醒和变更记录。运行 `./historyTest/check.ps1` 验证新增、恢复、移动、拆分和重启，`./qa/check.ps1 -Menu` 验证桌面和笔记的右键菜单，`./qa/check.ps1` 验证编辑和插入位置。
 
 在安装了 .NET Framework 4.8 的 64 位 Windows 上，在仓库根目录运行 `pwsh -NoProfile -File ./build.ps1`。产物位于 `build\PinTask.exe`。程序使用 WPF 和系统自带的 C# 编译器，以 AnyCPU 编译。项目和图标许可均嵌入 EXE，可运行 `.\build\PinTask.exe --licenses` 查看。
 

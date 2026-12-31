@@ -54,6 +54,9 @@ class VerifyStore
         store.Save(m);
         Check(!Directory.Exists(backups)&&File.ReadAllText(primary + ".bak").Contains("更新一"), "single rotating last-good copy only");
         string good = File.ReadAllText(primary);
+        m.BottomTaskId = "unknown";
+        Reject(() => store.Save(m), "unknown bottom task ID");
+        m.BottomTaskId = "";
         m.Tasks[0].Done = "2026-02-29";
         Reject(() => store.Save(m), "invalid date");
         m.Tasks[0].Done = "";

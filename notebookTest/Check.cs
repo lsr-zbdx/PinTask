@@ -100,6 +100,8 @@ namespace PinTask {
      b.NBRoute("trash");b.NBPick(saved.Id);b.NBChange(false);Verify(Logic.Live(saved),"restore");
      b.NBRoute("todo");b.NBPick(saved.Id);b.NBChange(false);Verify(saved.Done!="","complete");
      b.NBRoute("done");b.NBPick(saved.Id);b.NBStar();
+     Verify(!b.NBRowMenu(saved).Items.OfType<MenuItem>().Any(x=>AutomationProperties.GetName(x).Contains("置底")),
+       "completed notes have no bottom action");
      var disk=new Store(path).Load();var stored=disk.Tasks.Single(t=>t.Id==saved.Id);
      Verify(stored.Starred&&stored.Note==saved.Note&&stored.Done==saved.Done,"star, note, state persisted on restart");
      b.NBNew();p.Body.Text="只写正文";Pump(1750);
@@ -122,7 +124,8 @@ namespace PinTask {
      Verify(clean.NB.Title.FontSize<=27&&clean.NB.Title.ExtentHeight<=clean.NB.Title.ViewportHeight,"three-line compact title visible");
      var menu=clean.NBRowMenu(plain.Tasks[1]);
      var actions=menu.Items.OfType<MenuItem>().ToList();
-     Verify(actions.Count==6&&actions.Any(x=>AutomationProperties.GetName(x)=="AI 识别时间"),"right-click actions on live item");
+     var expected=new[]{"专注模式","AI 识别时间","AI 拆分待办","收藏","始终置底","标为完成","移到已删除"};
+     Verify(expected.All(name=>actions.Count(x=>AutomationProperties.GetName(x)==name)==1),"right-click actions on live item");
      actions.Single(x=>AutomationProperties.GetName(x)=="收藏").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
      Verify(plain.Tasks[1].Starred&&clean.NBCurrent()==plain.Tasks[1],"context action on another item");
      clean.NBNew();ShotNB(clean,1200,730,mode+"-new");

@@ -91,8 +91,14 @@ namespace PinTask {
       var icon=done==""?Glyph("list-todo",17,accent):Glyph("circle-check",17,green);icon.Margin=M(0,0,9);
       var drag=Bar(Dock(icon,W.Controls.Dock.Left),Txt(w.Title,13.5,muted,true));
       drag.Background=Brushes.Transparent;MakeDrag(drag,w);
-      var order=done==""?H(Txt("第",12.5,muted),position,Txt("位",12.5,muted)):
-        H(Txt("完成于  "+Logic.ShortTime(done),12.5,green));
+      StackPanel order;
+      if(done!="")order=H(Txt("完成于  "+Logic.ShortTime(done),12.5,green));
+      else if(position!=null)order=H(Txt("第",12.5,muted),position,Txt("位",12.5,muted));
+      else{
+        var arrow=Glyph("arrow-down-to-line",14,accent);arrow.Margin=M(0,0,5);
+        order=H(arrow,Txt("始终置底",12.5,accent));
+        Hint(order,"要调整位置，请在清单中右键选择「取消置底」");
+      }
       order.Margin=M(0,0,12);
       var top=Bar(Dock(close,W.Controls.Dock.Right),Dock(order,W.Controls.Dock.Right),drag);
       top.Margin=M(0,0,-6,16);
@@ -172,7 +178,8 @@ namespace PinTask {
         },null);
         return;
       }
-      int max=m.Tasks.Count(Logic.Live)+(t==null?1:0);
+      bool fixedLast=t!=null&&t.Id==m.BottomTaskId;
+      int max=fixedLast?shownNumbers.Count:MovableCount+(t==null?1:0);
       int initial=t==null?max:m.Tasks.Where(Logic.Live).TakeWhile(x=>x.Id!=t.Id).Count()+1;
       var pos=Field(initial.ToString());pos.MinHeight=26;pos.Height=26;pos.MinWidth=32;pos.MaxWidth=74;
       pos.FontSize=13;pos.Background=hover;pos.BorderBrush=Brushes.Transparent;
@@ -191,6 +198,7 @@ namespace PinTask {
       };
       pos.TextChanged+=delegate{int i;if(!syncing&&int.TryParse(pos.Text,out i))manual=i;};
       input.TextChanged+=delegate{
+        if(fixedLast)return;
         int position=Logic.Position(input.Text);
         if(lastPrefix==position)return;
         lastPrefix=position;syncing=true;
@@ -353,7 +361,7 @@ namespace PinTask {
       };
       foreach(var c in new UIElement[]{Line(),remrow,quick,when})body.Children.Add(c);
       openTimeEditor=t==null?"":t.Id;
-      try{present(pos,save,secondary);}
+      try{present(fixedLast?null:pos,save,secondary);}
       finally{openTimeEditor="";KickTimeQueue();}
     }
   }

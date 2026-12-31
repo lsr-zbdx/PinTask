@@ -39,6 +39,8 @@ namespace PinTask
     {
         public List<Todo> Tasks = new List<Todo>();
         public List<Entry> Events = new List<Entry>();
+        // A single ID, independent of window pinning and the visible row numbers.
+        public string BottomTaskId = "";
         public double Left, Top, Width = 340, Opacity = 0.92;
         // Logical Windows dimensions. Zero height keeps the original content sizing.
         public double BoardScale = 1, BoardHeight;
@@ -156,6 +158,7 @@ namespace PinTask
             // Only legacy files need conversion. After the first save the array IS the manual order.
             bool legacy = objectMap != null && !objectMap.ContainsKey("Ordered");
             if (legacy) objectMap.Add("Ordered",true);
+            if (objectMap != null && !objectMap.ContainsKey("BottomTaskId")) objectMap.Add("BottomTaskId","");
             // v1 and v2 never recorded presentation preferences or favourites.
             if (objectMap != null && !objectMap.ContainsKey("NotifyPopup") && !objectMap.ContainsKey("NotifyTray")
                 && !objectMap.ContainsKey("AdaptiveInk") && !objectMap.ContainsKey("PassClicks")) {
@@ -218,6 +221,7 @@ namespace PinTask
                 DateField(t.TimeNext,false);DateField(t.TimeRef,false);
                 Require(t.TimeTry>=0&&t.TimeBase>=-1&&t.TimeBase<model.Events.Count);
             }
+            Require(model.BottomTaskId == "" || ids.Contains(model.BottomTaskId));
             foreach (Entry e in model.Events)
             {
                 Require(e.OriginalChars>=0&&e.OriginalChars<=e.Note.Length);

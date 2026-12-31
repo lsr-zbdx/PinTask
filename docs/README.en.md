@@ -37,6 +37,8 @@ To update, quit PinTask from the system tray and replace the executable. Your ta
 
 Drag a number to move a task up or down. Reminders never change the order. Hold the right mouse button and drag to move the whole list. Drag an edge to resize it or a corner to scale the text along with it.
 
+Want to keep “Write my daily report” last? Right-click it on the desktop or in the notebook and choose **始终置底**. Its number gets an underline and new tasks appear above it. Choose **取消置底** to move it freely again. Only one task can hold the last spot.
+
 > **Can’t click the list?** Click the tray icon or press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>T</kbd> to turn off click-through mode.
 
 Press <kbd>Ctrl</kbd> + <kbd>B</kbd> on the list to open the notebook. Write the agenda, add links, then come back after the meeting to fill in the minutes. Notes save as you pause. Completed tasks stay editable, and <kbd>Ctrl</kbd> + <kbd>H</kbd> opens a searchable history of past tasks and edits.

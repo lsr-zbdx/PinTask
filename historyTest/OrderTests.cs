@@ -22,6 +22,7 @@ namespace PinTask {
      return dir;
    }
    static void OrderTests(){
+     BottomOrderTests();
      var seed=new Model();
      string time="2026-12-29 10:02:30";
      var alpha=Logic.Put(seed,null,"A","a","",time);
@@ -119,6 +120,48 @@ namespace PinTask {
      drag.grip=(System.Windows.FrameworkElement)drag.taskRows[0].Tag;
      drag.dragRow=drag.taskRows[0];drag.startIndex=0;drag.dropIndex=0;drag.startY=5;drag.DragAt(165);drag.EndReorder(true);
      CheckHistory(db2.Load().Tasks.Last().Id==original.First() && tasks.Events.Count==4,"drag drop commits once without editing old history");
+   }
+   static void BottomOrderTests(){
+     var m=new Model();
+     const string stamp="2026-12-29 11:00:00";
+     Func<string,Todo> add=s=>Logic.Put(m,null,s,"","",stamp);
+     var a=add("A");var b=add("B");var c=add("C");var d=add("D");
+     b.Starred=true;b.Reminder=stamp;c.TimeSource=b.Id;
+     Logic.Change(m,d,"完成",stamp);
+     Logic.SetBottom(m,b);
+     CheckHistory(OrderOf(m)=="ACBD"&&m.Events.Count==5&&b.Starred&&b.Reminder==stamp&&c.TimeSource==b.Id,
+       "pin only moves open rows and never edits reminders, favourites or history");
+     Logic.Change(m,d,"恢复",stamp);
+     CheckHistory(OrderOf(m)=="ACDB","restoring a later slot cannot displace the pinned task");
+     var e=add("E");var f=add("2. F");var g=add("99. G");
+     CheckHistory(m.Tasks.SequenceEqual(new[]{a,f,c,d,e,g,b}),"append and typed insertion reserve the last slot");
+     Logic.Move(m,b.Id,0);Logic.Move(m,a.Id,6);
+     CheckHistory(m.Tasks.SequenceEqual(new[]{f,c,d,e,g,a,b}),"ordinary moves stop before the fixed last item");
+     var rows=HistoryIndex.Query(m,0,0,DateTime.Today,true,"");
+     CheckHistory(rows.Last().Task==b&&rows.Last().Number==7&&rows.First().Task==f,"history matches desktop numbers");
+     Logic.Change(m,b,"删除",stamp);var h=add("H");
+     CheckHistory(m.Tasks.Last(Logic.Live)==h,"inactive pin does not reserve a slot");
+     Logic.Change(m,b,"恢复",stamp);
+     CheckHistory(m.Tasks.Last()==b,"undo deletion restores the lock");
+     Logic.Change(m,b,"完成",stamp);Logic.SetBottom(m,c);Logic.Change(m,b,"恢复",stamp);
+     CheckHistory(m.Tasks.Last()==c&&m.BottomTaskId==c.Id,"restoring an old pin never steals a newer lock");
+     var path="synthetic-"+Guid.NewGuid();var db=new Store(path);db.Save(m);
+     var restored=new Store(path).Load();var pin=restored.Tasks.Last();
+     Logic.Put(restored,null,"I","","",stamp);
+     CheckHistory(pin.Id==c.Id&&restored.Tasks.Last()==pin,"lock survives a new store and another append");
+     Logic.SetBottom(restored,null);Logic.Put(restored,null,"J","","",stamp);
+     CheckHistory(restored.Tasks.Last().Text=="J"&&restored.BottomTaskId=="","unlock allows ordinary append");
+     var one=new Model();var only=Logic.Put(one,null,"收尾","","",stamp);Logic.SetBottom(one,only);
+     var board=new Board(new Store("synthetic-"+Guid.NewGuid()),one,true);
+     var split=new List<Suggestion>{new Suggestion{Text="收尾"},new Suggestion{Text="准备"},new Suggestion{Text="核对"}};
+     CheckHistory(board.SaveRecognition(only,"收尾","",0,split)&&OrderOf(one)=="准备核对收尾"&&one.Tasks.Last()==only,
+       "splitting the only locked task keeps its ID at the end and the other results in order");
+     Layout(board,"");
+     board.grip=(System.Windows.FrameworkElement)board.taskRows[0].Tag;
+     board.dragRow=board.taskRows[0];board.startIndex=0;board.dropIndex=0;board.startY=5;board.DragAt(500);
+     CheckHistory(board.dropIndex==1,"drag preview stops before the locked row");
+     board.EndReorder(true);
+     CheckHistory(OrderOf(one)=="核对准备收尾","drag commits the displayed order");
    }
  }
 }
